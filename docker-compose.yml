@@ -1,0 +1,36 @@
+version: "3.9"
+
+services:
+  wpt-server:
+    build: ./wpt-server
+    container_name: wpt-server
+    restart: unless-stopped
+    ports:
+      - "4000:80"
+    environment:
+      - TZ=Asia/Jakarta
+    volumes:
+      - wpt_results:/opt/wptsrc/www/results
+
+  wpt-agent:
+    build:
+      context: ./wpt-agent
+    container_name: wpt-agent
+    platform: linux/amd64       # penting untuk Chrome di Mac Apple Silicon
+    shm_size: "2gb"             # hindari 'Aw, Snap!' di Chrome/Lighthouse
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Jakarta
+      - WPT_SERVER=http://wpt-server/work/
+      - WPT_LOCATION=Docker-Local
+      - WPT_KEY=secret123
+      - WPT_SHAPER=none
+    depends_on:
+      - wpt-server
+    extra_hosts:
+      - "localhome.girlsbeyond.com:host-gateway"
+    command: >-
+      bash -lc "python wptagent.py -vvvv --dockerized --server \"$${WPT_SERVER}\" --location \"$${WPT_LOCATION}\" --key \"$${WPT_KEY}\" --xvfb 1 --shaper $${WPT_SHAPER} --exit 0"
+
+volumes:
+  wpt_results:
